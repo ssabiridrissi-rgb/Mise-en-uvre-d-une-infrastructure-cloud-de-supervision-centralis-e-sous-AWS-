@@ -1,0 +1,611 @@
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Ecole d’Ingénieurs 
+Cycle informatique : « Génie Informatique »  
+2CINFA 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Compte rendu  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Année universitaire : 2025/202 Année universitaire : 2025/2026 
+Année universitaire : 2025/2026 
+ Mise en œuvre d'une infrastructure cloud de supervision centralisée sous AWS : Déploiement de Zabbix conteneurisé pour le monitoring d'un parc hybride (Linux & Windows)  
+Réalisé par :                 Encadré par : Sabir-Idrissi Saad                           Prof. Azeddine KHIAT Année universitaire : 2025/2026 
+
+ 
+ 
+ 
+ 
+   
+ 
+Remerciements : 
+Je tiens à exprimer mes sincères remerciements à Monsieur le Professeur Azeddine KHIAT, 
+pour la qualité de son enseignement dans le cadre du cours Ingénierie des Infrastructures 
+Cloud. 
+Grâce à ses explications claires, sa pédagogie progressive et son encadrement rigoureux, j’ai 
+acquis des connaissances solides aussi bien théoriques que pratiques dans le domaine du 
+cloud computing. 
+Ce projet final a été une expérience très enrichissante qui m’a permis de mettre en 
+application concrète les notions étudiées en cours, notamment la conception d’architectures 
+cloud sur AWS, l’utilisation de Docker pour le déploiement de services, ainsi que la mise en 
+place d’une solution de supervision avec Zabbix. 
+Les compétences développées au cours de ce travail constituent un réel apport pour ma 
+formation académique et pour mon avenir professionnel. 
+Je remercie également le professeur pour sa disponibilité, ses conseils et son 
+accompagnement tout au long du semestre, qui ont grandement contribué à la réussite de 
+ce travail. 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+   
+ 
+INTRODUCTION : 
+Ce projet a pour objectif de mettre en place une solution de supervision centralisée dans le 
+cloud. Aujourd’hui, les entreprises utilisent de plus en plus le cloud pour héberger leurs 
+serveurs, ce qui rend la surveillance de ces infrastructures indispensable afin de garantir 
+leur bon fonctionnement et leur disponibilité. 
+La supervision permet de surveiller en temps réel l’état des serveurs, l’utilisation des 
+ressources telles que le processeur et la mémoire, et de détecter rapidement les pannes ou 
+les anomalies, comme une surcharge du processeur, un manque de mémoire ou l’arrêt d’un 
+service. 
+Dans le cadre de ce projet, nous avons utilisé Amazon Web Services (AWS) comme 
+plateforme cloud pour héberger les machines virtuelles. Docker a été employé afin de 
+faciliter le déploiement et la gestion des services, tandis que Zabbix a été choisi comme outil 
+de supervision. 
+Cette solution permet de superviser à distance plusieurs machines Linux et Windows à 
+partir d’une interface web unique, accessible depuis un serveur central. L’objectif principal 
+est de centraliser la supervision afin d’améliorer la réactivité face aux incidents et d’assurer 
+une meilleure gestion des ressources informatiques. 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+   
+ 
+PRÉSENTATION DU PROJET : 
+Objectifs du projet : 
+ Créer une infrastructure cloud sur AWS 
+ Déployer un serveur de supervision Zabbix 
+ Superviser des machines Linux et Windows 
+ Utiliser Docker pour faciliter le déploiement 
+ Comprendre le fonctionnement d’une supervision centralisée 
+Outils utilisés : 
+ Amazon Web Services (AWS) 
+ EC2 (machines virtuelles) 
+ Docker & Docker Compose 
+ Zabbix Server 
+ Zabbix Agent 
+ Ubuntu Linux  
+ Windows 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+   
+ 
+ARCHITECTURE RÉSEAU : 
+1. Accéder au bon endroit : 
+ 
+Figure 1:L'endroit pour une bonne connexion 
+2.Creation du VPC :  
+L’architecture réseau de ce projet repose sur la mise en place d’un Virtual Private Cloud 
+(VPC) sur la plateforme Amazon Web Services (AWS). Le VPC permet de créer un réseau 
+privé, isolé et sécurisé dans le cloud, offrant un meilleur contrôle sur la communication 
+entre les différentes ressources déployées. 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 2:Création du VPC(Saad-Zabbix-VPC) 
+Donc pour créer un VPC correct il faut suivre ces instructions : 
+1) Menu gauche → Your VPCs 
+2) Bouton Create VPC 
+3) Resources to create : VPC and More 
+4) Nom : Saad-Zabbix-VPC 
+5) IPv4 CIDR block : 10.0.0.0/16 
+6) Number of Availability Zones : 1 
+7)  Number of public subnets : 1 
+8)  Number of private subnets : 0 
+9)  NAT gateways : None 
+10)  VPC endpoint : None 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+Voyons le schéma du VPC crée : 
+ 
+Figure 3:schéma du vpc 
+3.CRÉATION DU SUBNET PUBLIC : 
+ Objectif : 
+Créer un sous-réseau public dans ton VPC pour héberger toutes les instances EC2. 
+o Voila les étapes pour la création : 
+1) AWS Console → VPC 
+2) Menu gauche → Subnets 
+3) Clique Create subnet 
+4) VPC ID : Saad-Zabbix-VPC 
+5) Subnet name : Saad-Zabbix-Public-Subnet 
+6) Availability Zone : Choisis une seule AZ (ex : us-east-1a) 
+7) IPv4 CIDR block : 10.0.1.0/24 
+8) Clique Create subnet 
+ 
+Figure 4: configu du subnet 
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+Donc voilà la creation du sous-réseau public : 
+ 
+Figure 5: sous réseaux public 
+4.RENDRE LE SUBNET PUBLIC : 
+ Objectif : 
+        Le subnets doit pouvoir accéder à Internet → nécessaire pour : 
+ SSH sur Linux 
+ RDP sur Windows 
+ Accès Zabbix Web 
+o Pour commencer il faut créer l’Internet Gateway (IGW) : 
+1) AWS Console → VPC → Internet Gateways 
+2) Clique Create Internet Gateway 
+3) Name tag : Saad-Zabbix-IGW 
+4) Clique Create internet gateway 
+5) Sélectionne le IGW → Actions → AƩach to VPC → choisis Saad-Zabbix-VPC 
+ 
+o Il faut configure la Route Table : 
+1) Menu gauche → Route Tables 
+2) Clique Create route table 
+3) Name tag : Saad-Zabbix-Public-RT 
+4) VPC : Saad-Zabbix-VPC 
+5) Clique Create route table 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 6: Creation de table de routage 
+o Ajouter la route Internet : 
+1) Sélectionne la Route Table créée → onglet Routes 
+2) Clique Edit routes → Add route 
+3) Destination : 0.0.0.0/0 
+4) Target: l’Internet Gateway Saad-Zabbix-IGW 
+ 
+Figure 7:Ajouter la route vers internet 
+ 
+ 
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+o Associer le subnet à la Route Table : 
+1) Onglet Subnet Associations → Edit subnet associations 
+2) Coche : Saad-Zabbix-Public-Subnet 
+3) Enregistrer 
+ 
+Figure 8:Subnet public configuré avec Route Table et IGW 
+5.Création des Security Groups (SG) : 
+ Objectif 
+           Définir le pare-feu pour ton projet afin que seules les connexions autorisées passent : 
+ Zabbix Web → ton navigateur 
+ Agents Zabbix → serveur Zabbix 
+ SSH / RDP → toi 
+Donc on va voir comment créer le groupe de Security : 
+o Voila les étapes de creation : 
+1) AWS Console → EC2 → Security Groups 
+2) Clique Create Security Group 
+3) Name : Saad-Zabbix-Server-SG 
+4) Description : SG pour le serveur Zabbix 
+5) VPC : Saad-Zabbix-VPC 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+o On va fixer les règles entrantes : 
+Type 
+ 
+Protocol Port Range Source 
+SSH TCP 22 MON IP : 
+191.181.81.241/24 
+HTTP TCP 80 Anywhere (0.0.0.0/0) 
+HTTPS TCP 443 Anywhere (0.0.0.0/0) 
+Custom TCP 
+(Zabbix server) 
+TCP 10051 Anywhere (0.0.0.0/0) 
+ 
+ 
+Figure 9:Security group Zabbix-server 
+o Security Group pour Clients Linux et Windows: 
+1) Clique Create Security Group 
+2) Name : Saad-Zabbix-Clients-SG 
+3) Description : SG pour agents Linux et Windows 
+4) VPC : Saad-Zabbix-VPC 
+Type 
+ 
+Protocol Port Range Source 
+Custom TCP 
+(Zabbix Agent) TCP 
+ 
+10050 MON IP : 
+191.181.81.241/24 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+SSH (Linux) TCP 
+ 
+22 Anywhere 
+(0.0.0.0/0) 
+RDP (Windows) TCP 
+ 
+3389 
+ 
+Anywhere 
+(0.0.0.0/0) 
+ 
+ 
+Figure 10:Security Group pour Clients Linux et Windows 
+ Creation des Instances EC2: 
+1.Instance 1 : Zabbix Server (Ubuntu) : 
+o Voici les étapes pour créer le Zabbix server : 
+1) AWS Console → EC2 → Instances → Launch instances 
+2) Choose an Amazon Machine Image (AMI) →Sélectionne Ubuntu Server 
+22.04 LTS (64-bit) 
+3) Choose Instance Type →Sélectionne t3.large (2 vCPU, 8 Go RAM) 
+4) Configure Instance Network: Saad-Zabbix-VPC/ Subnet: Saad-Zabbix-
+Public-Subnet/ Auto-assign Public IP: Enable 
+5) Add Storage→ Laisse par défaut 
+6) Select existing SG → Saad-Zabbix-Server-SG 
+7) Review and Launch →Clique Launch→Sélectionne une key pair existante ou 
+crées-en une 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 11:creation de l'instance Serveur Zabbix 
+2. Instance 2 : Client Linux : 
+1) Repeat Launch instance 
+2) AMI : Ubuntu Server 22.04 LTS 
+3) Type: t3.medium (1 vCPU, 4 Go RAM) 
+4) Network : Saad-Zabbix-VPC 
+5) Subnet : Saad-Zabbix-Public-Subnet 
+6) Name tag: Saad-Zabbix-Linux-Client 
+7) Security Group: Saad-Zabbix-Clients-SG 
+ 
+Figure 12:creation instance linux 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 13:creation instance linux 
+3. Instance 3 : Client Windows : 
+1) Launch instance 
+2) AMI : Windows Server 2022 Base 
+3) Type : t3.large (2 vCPU, 8 Go RAM) 
+4) Network : Saad-Zabbix-VPC 
+5) Subnet : Saad-Zabbix-Public-Subnet 
+6) Name tag: Saad-Zabbix-Windows-Client 
+7) Security Group: Saad-Zabbix-Clients-SG 
+8) Crée ou sélectionne key paire 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 14:creation d'instance Windows
+Figure 15:creation d'instance windows 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+Installation de Docker et Docker Compose 
+sur Zabbix Server : 
+1. Installation de Docker : 
+ La première des choses il faut se connecter a open ssh via l’IP-publique et le chemin 
+de la clé    
+ Puis la mise a jour du serveur via ses commandes : 
+1) Sudo apt update 
+2) Sudo apt upgrade -y 
+ 
+ Puis on installe Docker : sudo apt Install docker.io -y 
+ Puis ça s’affiche comme si dessous  
+ 
+Figure 16:installation du docker 
+2. Installer Docker Compose : 
+ On installe du Docker Compose vi la commande : sudo apt install docker-
+compose -y 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 17:installation docker compose 
+3. Lancement des conteneurs Zabbix : 
+o Pour commencer il faut créer un dossier Zabbix pour travailler : 
+1) Mkdir ~/Zabbix && cd ~/Zabbix 
+2) Nano docker-compose.yml 
+3) Dans le dossier ~/Zabbix : nano docker-compose.yml 
+4) Puis copier-coller le texte 
+5) On lancer les conteneurs avec la commande : docker-compose up -d 
+6) docker Ps 
+7) Tu devras voir : Zabbix dB /Zabbix-server/ Zabbix-web 
+ 
+Figure 18:Lancement des conteneurs 
+ 
+ 
+                          
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+4.Interface Zabbix :  
+Après le lancement des conteneurs, l’interface web Zabbix est accessible via un navigateur. 
+ 
+Figure 19:Login Zabbix 
+ 
+Figure 20:Interface Zabbix 
+ 
+ 
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+Configuration des Clients (Agents)  
+1. Installation de l’agent sur la machine Linux : 
+ Pour installer l’agent il faut tout d’abord : 
+1) Exécuter sudo apt update 
+2) Sudo apt Install -y Zabbix-agent 
+ 
+ Configurer l’agent : 
+1) Sudo nano /etc/Zabbix/zabbix_agentd.conf 
+2) Et puis coller ces lignes 
+Server=IP_DU_SERVEUR_ZABBIX/ServerActive=IP_DU_SERVEUR_ZAB
+BIX/Hostname=Nom_Linux_Client 
+3) Démarrer l’agent : a) sudo systemctl restart Zabbix-agent 
+                                   b) sudo systemctl enable zabbix-agent 
+ 
+ Donc voici mon fichier Nano : 
+ 
+Figure 21:zabbix_agentd.conf. 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+               2. Test de connexion depuis le serveur Zabbix : 
+ Dans ton interface Zabbix Web :  
+1) Configuration → Hosts → Create Host 
+2) Nom du host : Linux-EC2 
+3) IP : hostname 
+4) Ajouter Template : Template OS Linux 
+5) Sauvegarder  
+ De même pour le service Windows Zabbix Agent : 
+ Dans l’interface Zabbix Web : 
+1) Configuration → Hosts → Create Host 
+2) Nom de l’host : Windows-PC 
+3) IP : IP du client Windows 
+4) Template : Template OS Windows 
+5) Sauvegarder 
+Monitoring et Tableaux de Bord : 
+ Apres avoir ajouter les hôtes on va constater que leur statut devient en vert c’est à dire que 
+ça marche correctement. 
+ 
+Figure 22:statuts verts des deux clients 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Figure 23:Graphique de charge CPU ou RAM d'un client. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+   
+ 
+Conclusion : 
+Ce projet avait pour objectif la mise en œuvre d’une infrastructure de supervision centralisée basée 
+sur Zabbix, déployée dans un environnement Cloud AWS et entièrement conteneurisée à l’aide de 
+Docker et Docker Compose. L’architecture mise en place permet de superviser efficacement des 
+machines Linux et Windows à partir d’une plateforme unique, accessible via une interface web. 
+Le déploiement du serveur Zabbix sous forme de conteneurs a permis d’assurer une meilleure 
+portabilité, une facilité de déploiement et une séparation claire des composants (base de données 
+MySQL, serveur Zabbix et interface web). L’utilisation de MySQL 8 comme base de données, associée 
+à une configuration correcte des paramètres d’authentification et des variables d’environnement, a 
+garanti la stabilité et le bon fonctionnement du service de supervision. 
+La configuration des agents Zabbix sur les machines clientes Linux et Windows a permis une 
+remontée fiable des métriques système (CPU, mémoire, disque, disponibilité réseau), validant ainsi le 
+bon fonctionnement de la chaîne de supervision de bout en bout. Les problèmes rencontrés lors du 
+déploiement (boucles de redémarrage du serveur Zabbix, incompatibilités MySQL, conflits de 
+conteneurs) ont été résolus par une démarche méthodique de diagnostic et de correction, mettant 
+en évidence l’importance d’une bonne compréhension des dépendances logicielles dans un 
+environnement conteneurisé. 
+En conclusion, ce projet a permis de démontrer l’efficacité de la combinaison AWS + Docker + Zabbix 
+pour la mise en place d’une solution de supervision robuste, évolutive et professionnelle. Il constitue 
+une base solide pouvant être étendue par la suite à des fonctionnalités avancées telles que la 
+supervision de services applicatifs, la gestion des alertes, l’intégration de tableaux de bord 
+personnalisés ou encore l’automatisation via des outils d’orchestration. 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+   
+ 
+ 
+Difficultés rencontrées et solutions 
+apportées : 
+1. Problèmes de connectivité réseau vers l’interface Zabbix Web 
+Difficulté rencontrée : 
+Après le déploiement des conteneurs Docker, l’interface web de Zabbix n’était pas accessible via 
+l’adresse IP publique de l’instance EC2, malgré une configuration correcte du VPC, du sous-réseau 
+public et des règles du groupe de sécurité. 
+Solution apportée : 
+Un tunnel SSH avec redirection de port a été mis en place afin de permettre l’accès à l’interface web 
+depuis la machine locale. Cette approche a permis de contourner les restrictions réseau locales et 
+d’accéder à l’interface Zabbix de manière sécurisée. 
+2. Redémarrage en boucle du conteneur Zabbix Server 
+Difficulté rencontrée : 
+Le conteneur zabbix-server entrait en boucle de redémarrage, ce qui empêchait le serveur Zabbix de 
+fonctionner correctement et provoquait l’apparition d’un message d’avertissement dans l’interface 
+web. 
+Solution apportée : 
+L’analyse des journaux Docker a permis d’identifier une incompatibilité entre la version de Zabbix 
+Server (6.4) et la version de MySQL initialement utilisée (MySQL 5.7). La migration vers MySQL 8, 
+accompagnée d’une réinitialisation complète de la base de données, a permis de résoudre ce 
+problème. 
+ 
+ 
+ 
+ 
+ 
